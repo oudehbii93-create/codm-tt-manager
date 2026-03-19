@@ -92,6 +92,7 @@
     }
 
     players.push(name);
+    localStorage.setItem("players", JSON.stringify(players));
     document.getElementById("playerName").value = "";
 
     displayPlayers();
@@ -114,3 +115,5 @@
 
   displayPlayers();
   }
+  
+      
