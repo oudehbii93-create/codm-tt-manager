@@ -1,119 +1,265 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <title>CODM TT Manager</title>
+<meta charset="UTF-8">
+<title>CODM TT Manager PRO</title>
 
-  <style>
-    body {
-      font-family: Arial;
-      background: #f4f6f8;
-      text-align: center;
-      margin: 0;
-    }
+<style>
+body { font-family:Arial; margin:0; text-align:center; background:#eef2f7;}
+header { background:#0d6efd; color:white; padding:15px;}
+.section { margin:20px;}
+input,button{padding:8px;margin:5px;}
+button{background:#0d6efd;color:white;border:none;border-radius:5px;}
+.box{background:white;margin:10px auto;padding:10px;width:320px;border-radius:5px;}
+.match{background:white;margin:5px auto;padding:10px;width:340px;border-radius:5px;}
+.live{background:#222;color:white;}
+</style>
 
-    header {
-      background: #0d6efd;
-      color: white;
-      padding: 20px;
-    }
-
-    h1 {
-      margin: 0;
-    }
-
-    .container {
-      padding: 20px;
-    }
-
-    input {
-      padding: 10px;
-      width: 200px;
-      margin: 5px;
-    }
-
-    button {
-      padding: 10px 15px;
-      margin: 5px;
-      border: none;
-      background: #0d6efd;
-      color: white;
-      cursor: pointer;
-      border-radius: 5px;
-    }
-
-    button:hover {
-      background: #0b5ed7;
-    }
-
-    ul {
-      list-style: none;
-      padding: 0;
-    }
-
-    li {
-      background: white;
-      margin: 5px auto;
-      padding: 10px;
-      width: 250px;
-      border-radius: 5px;
-    }
-  </style>
 </head>
 
 <body>
 
 <header>
-  <h1>🏓 CODM Tennis de Table</h1>
-  <p>Tournament Manager</p>
+<h1>🏓 CODM Tournament Manager</h1>
 </header>
 
-<div class="container">
-
-  <h2>👤 Ajouter un joueur</h2>
-
-  <input type="text" id="playerName" placeholder="Nom du joueur">
-  <button onclick="addPlayer()">Ajouter</button>
-
-  <h2>📋 Liste des joueurs</h2>
-  <ul id="playerList"></ul>
-
-</div>
+<div id="app"></div>
 
 <script>
-  let players = [];
 
-  function addPlayer() {
-    const name = document.getElementById("playerName").value;
+let isLive = window.location.search.includes("live");
 
-    if (name === "") {
-      alert("Veuillez entrer un nom !");
-      return;
-    }
+let data = JSON.parse(localStorage.getItem("codmData")) || {
+  players: [],
+  poules: [],
+  results: {},
+  bracket: []
+};
 
-    players.push(name);
-    localStorage.setItem("players", JSON.stringify(players));
-    document.getElementById("playerName").value = "";
+function save(){
+  localStorage.setItem("codmData", JSON.stringify(data));
+}
 
-    displayPlayers();
-  }
+// ---------- UI ----------
+function render(){
 
-  function displayPlayers() {
-    const list = document.getElementById("playerList");
-    list.innerHTML = "";
+if(isLive){
+  renderLive();
+}else{
+  renderAdmin();
+}
 
-    players.forEach((player, index) => {
-      const li = document.createElement("li");
-      li.innerHTML = `
-  ${player}
-  <button onclick="deletePlayer(${index})">❌</button>
+}
+
+// ---------- ADMIN ----------
+function renderAdmin(){
+
+document.getElementById("app").innerHTML = `
+<div class="section">
+<h2>👤 Joueurs</h2>
+<input id="playerName" placeholder="Nom joueur">
+<button onclick="addPlayer()">Ajouter</button>
+<div id="players"></div>
+</div>
+
+<div class="section">
+<h2>📊 Poules</h2>
+<button onclick="generatePoules()">Créer les poules</button>
+<div id="poules"></div>
+</div>
+
+<div class="section">
+<h2>🏆 Tableau</h2>
+<button onclick="generateBracket()">Créer tableau</button>
+<div id="bracket"></div>
+</div>
+
+<div class="section">
+<h2>📺 Mode public</h2>
+<a href="?live" target="_blank">Voir LIVE</a>
+</div>
 `;
-      function deletePlayer(index) {
-  players.splice(index, 1);
 
-  localStorage.setItem("players", JSON.stringify(players));
+displayPlayers();
+displayPoules();
+displayBracket();
 
-  displayPlayers();
-  }
-  
-      
+}
+
+// ---------- PLAYERS ----------
+function addPlayer(){
+let name=document.getElementById("playerName").value.trim();
+if(name==="")return;
+
+data.players.push(name);
+save();
+render();
+}
+
+function deletePlayer(i){
+data.players.splice(i,1);
+save();
+render();
+}
+
+function displayPlayers(){
+let div=document.getElementById("players");
+if(!div)return;
+
+div.innerHTML="";
+data.players.forEach((p,i)=>{
+div.innerHTML+=`<div class="box">${p}
+<button onclick="deletePlayer(${i})">❌</button></div>`;
+});
+}
+
+// ---------- POULES ----------
+function generatePoules(){
+let shuffled=[...data.players].sort(()=>0.5-Math.random());
+data.poules=[];
+
+for(let i=0;i<shuffled.length;i+=4){
+data.poules.push(shuffled.slice(i,i+4));
+}
+
+data.results={};
+save();
+render();
+}
+
+function displayPoules(){
+let div=document.getElementById("poules");
+if(!div)return;
+
+div.innerHTML="";
+
+data.poules.forEach((poule,i)=>{
+let html=`<div class="box"><h3>Poule ${i+1}</h3>`;
+
+poule.forEach((p1,j)=>{
+poule.forEach((p2,k)=>{
+if(j<k){
+let key=`${p1}_${p2}`;
+let val=data.results[key]||"";
+
+html+=`${p1} vs ${p2}
+<input value="${val}" onchange="setResult('${key}',this.value)"><br>`;
+}
+});
+});
+
+html+=`<strong>Classement:</strong><br>`;
+html+=getRanking(poule).join("<br>");
+
+html+="</div>";
+div.innerHTML+=html;
+});
+}
+
+function setResult(key,val){
+data.results[key]=val;
+save();
+render();
+}
+
+// ---------- RANKING ----------
+function getRanking(poule){
+let scores={};
+poule.forEach(p=>scores[p]=0);
+
+for(let key in data.results){
+let [p1,p2]=key.split("_");
+let res=data.results[key];
+
+if(!res.includes("-"))continue;
+
+let [s1,s2]=res.split("-").map(Number);
+
+if(scores[p1]!=undefined && scores[p2]!=undefined){
+if(s1>s2)scores[p1]+=2;
+else scores[p2]+=2;
+}
+}
+
+return Object.entries(scores)
+.sort((a,b)=>b[1]-a[1])
+.map(e=>`${e[0]} (${e[1]} pts)`);
+}
+
+// ---------- BRACKET ----------
+function generateBracket(){
+let qualified=[];
+
+data.poules.forEach(p=>{
+let r=getRanking(p);
+if(r[0])qualified.push(r[0].split(" ")[0]);
+if(r[1])qualified.push(r[1].split(" ")[0]);
+});
+
+let shuffled=[...qualified].sort(()=>0.5-Math.random());
+data.bracket=[];
+
+for(let i=0;i<shuffled.length;i+=2){
+data.bracket.push({p1:shuffled[i],p2:shuffled[i+1]||"BYE",score:""});
+}
+
+save();
+render();
+}
+
+function displayBracket(){
+let div=document.getElementById("bracket");
+if(!div)return;
+
+div.innerHTML="";
+
+data.bracket.forEach((m,i)=>{
+div.innerHTML+=`<div class="match">
+${m.p1} vs ${m.p2}<br>
+<input value="${m.score}" onchange="setBracketScore(${i},this.value)">
+</div>`;
+});
+}
+
+function setBracketScore(i,val){
+data.bracket[i].score=val;
+save();
+render();
+}
+
+// ---------- LIVE ----------
+function renderLive(){
+
+document.body.classList.add("live");
+
+let html="<h2>📺 LIVE RESULTATS</h2>";
+
+data.poules.forEach((p,i)=>{
+html+=`<div class="box"><h3>Poule ${i+1}</h3>`;
+html+=getRanking(p).join("<br>");
+html+="</div>";
+});
+
+html+="<h2>🏆 Tableau</h2>";
+
+data.bracket.forEach(m=>{
+html+=`<div class="match">${m.p1} vs ${m.p2}<br>${m.score}</div>`;
+});
+
+document.getElementById("app").innerHTML=html;
+
+// تحديث تلقائي
+setInterval(()=>{
+data=JSON.parse(localStorage.getItem("codmData"))||data;
+renderLive();
+},2000);
+
+}
+
+// ---------- INIT ----------
+render();
+
+</script>
+
+</body>
+</html>
