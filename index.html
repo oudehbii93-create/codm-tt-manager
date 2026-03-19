@@ -103,11 +103,14 @@
 
     players.forEach((player, index) => {
       const li = document.createElement("li");
-      li.textContent = player;
-      list.appendChild(li);
-    });
-  }
-</script>
+      li.innerHTML = `
+  ${player}
+  <button onclick="deletePlayer(${index})">❌</button>
+`;
+      function deletePlayer(index) {
+  players.splice(index, 1);
 
-</body>
-</html>
+  localStorage.setItem("players", JSON.stringify(players));
+
+  displayPlayers();
+  }
